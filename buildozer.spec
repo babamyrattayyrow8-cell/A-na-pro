@@ -8,6 +8,7 @@ source.dir = .
 source.include_exts = py,png,jpg,kv,atlas,json,ttf
 
 version = 2.0
+icon.filename = %(source.dir)s/icon.png
 
 # main.py üçin gerekli ähli kitaphanalar (pyjnius we android goşuldy)
 requirements = python3,kivy==2.3.0,pyjnius,android
