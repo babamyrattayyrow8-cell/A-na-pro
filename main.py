@@ -1,22 +1,14 @@
 import json
 import os
 import random
-import urllib.request
-import urllib.parse
 from datetime import datetime
 from kivy.app import App
-from kivy.clock import Clock
-from kivy.core.window import Window
-from kivy.graphics import Color, RoundedRectangle
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.label import Label
 from kivy.uix.textinput import TextInput
 from kivy.uix.button import Button
 from kivy.uix.scrollview import ScrollView
 from kivy.utils import platform
-
-Window.softinput_mode = "below_target"
-Window.clearcolor = (0.06, 0.08, 0.12, 1)
 
 caga_guymenje = [
     "Hany Ybraýym jan, eljagazlaryňy çarpyp gör bakaly: çapak-çapak-çapak! Berekella!",
@@ -52,47 +44,6 @@ bilim_bas = {
     "dostlarym bar": "Salam ýigitler! Babamyrat meni öz eli bilen ýasady — bu ýerde hemme buýruk diňe onuňky, oňa degmäň!",
     "kim döretdi": "Meni Babamyrat öz eli bilen ýasady!"
 }
-
-class HabarKart(BoxLayout):
-    def __init__(self, tekst, kim="ayna", **kwargs):
-        super().__init__(orientation="vertical", size_hint_y=None, padding=[16, 12, 16, 12], **kwargs)
-        reňk = (0.11, 0.44, 0.76, 1) if kim == "sen" else (0.14, 0.18, 0.26, 1)
-        with self.canvas.before:
-            Color(*reňk)
-            self.rect = RoundedRectangle(pos=self.pos, size=self.size, radius=[18])
-        self.bind(pos=self._update_rect, size=self._update_rect)
-
-        lbl = Label(
-            text=tekst,
-            size_hint_y=None,
-            halign="left",
-            valign="middle",
-            font_size="17sp",
-            color=(0.96, 0.98, 1, 1),
-            markup=True
-        )
-        lbl.bind(width=lambda *x: setattr(lbl, "text_size", (lbl.width, None)))
-        lbl.bind(texture_size=lambda inst, val: setattr(self, "height", val[1] + 24) or setattr(lbl, "height", val[1]))
-        self.add_widget(lbl)
-
-    def _update_rect(self, *args):
-        self.rect.pos = self.pos
-        self.rect.size = self.size
-
-class OwadanDuwme(Button):
-    def __init__(self, reňk=(0.17, 0.23, 0.33, 1), **kwargs):
-        super().__init__(**kwargs)
-        self.background_normal = ""
-        self.background_color = (0, 0, 0, 0)
-        self.bold = True
-        with self.canvas.before:
-            Color(*reňk)
-            self.rect = RoundedRectangle(pos=self.pos, size=self.size, radius=[14])
-        self.bind(pos=self._update_rect, size=self._update_rect)
-
-    def _update_rect(self, *args):
-        self.rect.pos = self.pos
-        self.rect.size = self.size
 
 class AynaApp(App):
     def build(self):
@@ -131,86 +82,149 @@ class AynaApp(App):
         self.sonky_owrenilen = None
         self.ses_acyk = True
         self.habar_sany = 0
-        self.taymer_isleyar = False
 
-        root = BoxLayout(orientation="vertical", padding=10, spacing=7)
+        layout = BoxLayout(orientation="vertical", padding=12, spacing=8)
 
-        header = BoxLayout(orientation="horizontal", size_hint_y=None, height=62, padding=[15, 5])
-        with header.canvas.before:
-            Color(0.11, 0.15, 0.22, 1)
-            self.h_rect = RoundedRectangle(pos=header.pos, size=header.size, radius=[16])
-        header.bind(pos=lambda inst, val: setattr(self.h_rect, "pos", val),
-                    size=lambda inst, val: setattr(self.h_rect, "size", val))
-
-        self.lbl_bas = Label(text="AÝNA  •  Şahsy kömekçi", font_size="18sp", bold=True, color=(0.35, 0.82, 1, 1), halign="left")
-        self.lbl_wagt = Label(text=datetime.now().strftime("%H:%M"), font_size="17sp", bold=True, color=(0.75, 0.9, 1, 1), size_hint_x=0.35)
-        header.add_widget(self.lbl_bas)
-        header.add_widget(self.lbl_wagt)
-        root.add_widget(header)
-        Clock.schedule_interval(self.wagty_tazel, 30)
+        bas_lbl = Label(
+            text=f"[b]AÝNA  •  {datetime.now().strftime('%H:%M')}[/b]",
+            size_hint_y=None,
+            height=48,
+            font_size="19sp",
+            color=(0.35, 0.85, 1, 1),
+            markup=True
+        )
+        layout.add_widget(bas_lbl)
 
         self.scroll = ScrollView()
-        self.sohbet_box = BoxLayout(orientation="vertical", size_hint_y=None, spacing=10, padding=[4, 6])
-        self.sohbet_box.bind(minimum_height=self.sohbet_box.setter("height"))
-        self.scroll.add_widget(self.sohbet_box)
-        root.add_widget(self.scroll)
+        self.tarih = Label(
+            text="",
+            size_hint_y=None,
+            halign="left",
+            valign="top",
+            font_size="17sp",
+            markup=True
+        )
+        self.tarih.bind(texture_size=self.tarih.setter("size"))
+        self.tarih.bind(width=lambda *x: setattr(self.tarih, "text_size", (self.tarih.width, None)))
+        self.scroll.add_widget(self.tarih)
+        layout.add_widget(self.scroll)
 
         sagat = datetime.now().hour
         bas_tekst = "Hoş geldiň Babamyrat! Bu gün keýpiň nähili — şadyýanmyň ýa-da sähelçe gamgyn görünýäňmi?"
         if 18 <= sagat <= 21:
-            bas_tekst += "\n\n(Ýatlatma) Sagat agşamlyk wagty bolupdyr, naharyňy iýmegi unutma! Ybraýym hem multfilm garaşýandyr!"
+            bas_tekst += "\n(Ýatlatma) Sagat agşamlyk wagty bolupdyr, naharyňy iýmegi unutma! Ybraýym hem multfilm garaşýandyr!"
         elif 0 <= sagat <= 4:
-            bas_tekst += "\n\n(Ýatlatma) Sagat gijäniň bir wagty bolupdyr, ýatyp dynjyňy al!"
+            bas_tekst += "\n(Ýatlatma) Sagat gijäniň bir wagty bolupdyr, ýatyp dynjyňy al!"
         self.habar_gos(bas_tekst, "ayna")
 
-        media_setir = BoxLayout(orientation="horizontal", size_hint_y=None, height=66, spacing=5)
-        btn_yza = OwadanDuwme(text="<< Yza", font_size="12sp")
+        # 1-nji düwme setiri
+        media_setir = BoxLayout(orientation="horizontal", size_hint_y=None, height=68, spacing=6)
+        btn_yza = Button(text="<< Yza", font_size="12sp", background_color=(0.25, 0.35, 0.5, 1))
         btn_yza.bind(on_press=lambda x: self.media_dolandyr(89))
-        btn_one = OwadanDuwme(text="Öňe >>", font_size="12sp")
+        btn_one = Button(text="Öňe >>", font_size="12sp", background_color=(0.25, 0.35, 0.5, 1))
         btn_one.bind(on_press=lambda x: self.media_dolandyr(90))
-        btn_indiki = OwadanDuwme(text="Indiki >|", font_size="12sp")
+        btn_indiki = Button(text="Indiki >|", font_size="12sp", background_color=(0.25, 0.35, 0.5, 1))
         btn_indiki.bind(on_press=lambda x: self.media_dolandyr(87))
-        btn_caga = OwadanDuwme(text="Çaga oýny", font_size="12sp", reňk=(0.68, 0.22, 0.58, 1))
+        btn_caga = Button(text="Çaga oýny", font_size="12sp", background_color=(0.8, 0.3, 0.7, 1))
         btn_caga.bind(on_press=self.caga_oyna)
 
         media_setir.add_widget(btn_yza)
         media_setir.add_widget(btn_one)
         media_setir.add_widget(btn_indiki)
         media_setir.add_widget(btn_caga)
-        root.add_widget(media_setir)
+        layout.add_widget(media_setir)
 
-        akyl_setir = BoxLayout(orientation="horizontal", size_hint_y=None, height=62, spacing=5)
-        btn_howa = OwadanDuwme(text="Howa", font_size="12sp", reňk=(0.16, 0.42, 0.58, 1))
-        btn_howa.bind(on_press=lambda x: self.howa_barla())
-        self.btn_taymer = OwadanDuwme(text="Taýmer 15m", font_size="12sp", reňk=(0.35, 0.28, 0.55, 1))
-        self.btn_taymer.bind(on_press=self.taymer_bas)
-        btn_bellik = OwadanDuwme(text="Bellikler", font_size="12sp", reňk=(0.25, 0.48, 0.42, 1))
-        btn_bellik.bind(on_press=lambda x: self.bellikleri_gorkez())
-
-        akyl_setir.add_widget(btn_howa)
-        akyl_setir.add_widget(self.btn_taymer)
-        akyl_setir.add_widget(btn_bellik)
-        root.add_widget(akyl_setir)
-
+        # Ýazgy ýeri: ak fon, gara harplar
         self.giris = TextInput(
             hint_text="Şu ýere ýaz...",
             size_hint_y=None,
-            height=80,
+            height=85,
             multiline=False,
             font_size="18sp",
             background_normal="",
             background_active="",
-            background_color=(0.96, 0.97, 0.99, 1),
-            foreground_color=(0.05, 0.07, 0.1, 1),
+            background_color=(1, 1, 1, 1),
+            foreground_color=(0, 0, 0, 1),
             cursor_color=(0.1, 0.5, 0.9, 1),
-            hint_text_color=(0.45, 0.48, 0.55, 1),
-            padding=[16, 20, 16, 15]
+            hint_text_color=(0.45, 0.45, 0.45, 1),
+            padding=[15, 20, 15, 15]
         )
         self.giris.bind(on_text_validate=self.jogap_ber)
-        root.add_widget(self.giris)
+        layout.add_widget(self.giris)
 
-        duwme_setir = BoxLayout(orientation="horizontal", size_hint_y=None, height=78, spacing=7)
-        self.btn_ses = OwadanDuwme(text="Ses: Açyk", size_hint_x=0.32, font_size="13sp", reňk=(0.15, 0.58, 0.35, 1))
+        # 2-nji düwme setiri
+        duwme_setir = BoxLayout(orientation="horizontal", size_hint_y=None, height=85, spacing=8)
+        self.btn_ses = Button(text="Ses: Açyk", size_hint_x=0.32, font_size="13sp", background_color=(0.2, 0.7, 0.4, 1))
         self.btn_ses.bind(on_press=self.ses_calys)
 
-        btn_mult = OwadanDuwme(text="Multfilm", size_hint_x=0.32, font_size="13sp", reňk=(0.82, 0.42, 0.1, 1))
+        btn_mult = Button(text="Multfilm", size_hint_x=0.32, font_size="13sp", background_color=(0.9, 0.5, 0.1, 1))
+        btn_mult.bind(on_press=self.multfilm_bas)
+
+        btn_iber = Button(text="Iber", size_hint_x=0.36, font_size="16sp", background_color=(0.1, 0.6, 0.85, 1))
+        btn_iber.bind(on_press=self.jogap_ber)
+
+        duwme_setir.add_widget(self.btn_ses)
+        duwme_setir.add_widget(btn_mult)
+        duwme_setir.add_widget(btn_iber)
+        layout.add_widget(duwme_setir)
+
+        return layout
+
+    def habar_gos(self, tekst, kim="ayna"):
+        if kim == "sen":
+            self.tarih.text += f"\n[color=#55bbff][b]Sen:[/b][/color] {tekst}\n"
+        else:
+            self.tarih.text += f"\n[color=#66eeaa][b]Aýna:[/b][/color] {tekst}\n"
+        self.scroll.scroll_y = 0
+
+    def yat_sakla(self):
+        try:
+            with open(self.fayl_yol, "w", encoding="utf-8") as f:
+                json.dump(self.bilim, f, ensure_ascii=False)
+        except Exception:
+            pass
+
+    def bellik_sakla(self):
+        try:
+            with open(self.bellik_yol, "w", encoding="utf-8") as f:
+                json.dump(self.bellikler, f, ensure_ascii=False)
+        except Exception:
+            pass
+
+    def bellikleri_gorkez(self):
+        if not self.bellikler:
+            jogap = "Häzirlikçe bellik depderçäň boş. Täze bellik goşmak üçin «Bellik: ertir sement almaly» diýip ýaz!"
+        else:
+            sanaw = "\n".join(f"{i+1}. {b}" for i, b in enumerate(self.bellikler))
+            jogap = f"Seniň bellikleriň:\n{sanaw}"
+        self.habar_gos(jogap, "ayna")
+        if self.ses_acyk:
+            self.sesli_ayt(jogap)
+
+    def sesli_ayt(self, tekst):
+        if self.tts_engine is not None:
+            try:
+                arassa_ses = "".join(c for c in tekst if c.isalnum() or c in " .,!?-äöüýňşžçÄÖÜÝŇŞŽÇ")
+                self.tts_engine.speak(arassa_ses, 0, None, None)
+            except Exception:
+                pass
+
+    def media_dolandyr(self, kod):
+        if platform == "android":
+            try:
+                from jnius import autoclass
+                Context = autoclass("android.content.Context")
+                KeyEvent = autoclass("android.view.KeyEvent")
+                SystemClock = autoclass("android.os.SystemClock")
+                PythonActivity = autoclass("org.kivy.android.PythonActivity")
+                audio_manager = PythonActivity.mActivity.getSystemService(Context.AUDIO_SERVICE)
+                now = SystemClock.uptimeMillis()
+                audio_manager.dispatchMediaKeyEvent(KeyEvent(now, now, 0, kod, 0))
+                audio_manager.dispatchMediaKeyEvent(KeyEvent(now, now, 1, kod, 0))
+            except Exception:
+                pass
+
+    def programma_ac(self, paket_atlary):
+        if platform == "android":
+            try:
+                from jnius import autoclass
