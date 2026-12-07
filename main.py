@@ -1,247 +1,219 @@
-import datetime
+import json
+import os
 import random
+from datetime import datetime
 from kivy.app import App
+from kivy.clock import Clock
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.label import Label
 from kivy.uix.textinput import TextInput
 from kivy.uix.button import Button
 from kivy.uix.scrollview import ScrollView
-from kivy.core.window import Window
-from kivy.clock import Clock
 from kivy.utils import platform
 
-Window.clearcolor = (0.07, 0.08, 0.11, 1)
+caga_guymenje = [
+    "Hany Ybraýym jan, eljagazlaryňy çarpyp gör bakaly: çapak-çapak-çapak! Berekella!",
+    "Gujujyk nähili ses çykarýar? Haw-haw-haw! Ybraýym hem gaýtalasyn bakaly!",
+    "Pişijek näme diýýär? Miýaw-miýaw! Ýumşajyk pişijek geldi!",
+    "Otly nädip gidýär? Çuf-çuf-çuf, tu-tuuu! Ybraýym bilen syýahata gitdik!",
+    "Sygyr näme diýýär? Mööö-mööö! Süýt içip uly ýigit bol, Ybraýym!",
+    "Horaz irden nädip gygyrýar? Kuk-ku-ri-kuuu! Oýanmak wagty boldy!",
+    "Böw-böw-böw! Ybraýym jan nirede? Aha, tapdym-tapdym!",
+    "Ördekjek suwda nädip ýüzýär? Gak-gak-gak!"
+]
 
+oyke_jogaplar = [
+    "Hmph! Men senden öýkeledim, gepleşemok! Ilki göwnümi al!",
+    "Ýok, indi jogap bermerin... Beýdip gödek gürlemeli däldiň!",
+    "Ketjalyk tutdy mende, ýalbarmasaň gepleşemok!",
+    "Aýnam diýip mylaýym gürleýänçäň, men senden öýkeli!"
+]
 
-if platform == "android":
-    from jnius import autoclass, PythonJavaClass, java_method
-
-    class ContinuousSpeechListener(PythonJavaClass):
-        __javainterfaces__ = ["android/speech/RecognitionListener"]
-        __javacontext__ = "app"
-
-        def __init__(self, app_ref):
-            super().__init__()
-            self.app = app_ref
-
-        @java_method("(Landroid/os/Bundle;)V")
-        def onReadyForSpeech(self, params):
-            Clock.schedule_once(lambda dt: self.app.update_status("Diňleýärin... (hiç zat basman gepläberiň)"), 0)
-
-        @java_method("()V")
-        def onBeginningOfSpeech(self):
-            Clock.schedule_once(lambda dt: self.app.update_status("Sesiňiz eşidilýär..."), 0)
-
-        @java_method("(F)V")
-        def onRmsChanged(self, rmsdB):
-            pass
-
-        @java_method("([B)V")
-        def onBufferReceived(self, buffer):
-            pass
-
-        @java_method("()V")
-        def onEndOfSpeech(self):
-            Clock.schedule_once(lambda dt: self.app.update_status("Jogap taýýarlanýar..."), 0)
-
-        @java_method("(I)V")
-        def onError(self, error):
-            Clock.schedule_once(lambda dt: self.app.restart_listening(), 0.8)
-
-        @java_method("(Landroid/os/Bundle;)V")
-        def onResults(self, results):
-            try:
-                SpeechRecognizer = autoclass("android.speech.SpeechRecognizer")
-                matches = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                if matches and matches.size() > 0:
-                    spoken_text = str(matches.get(0))
-                    Clock.schedule_once(lambda dt: self.app.process_command(spoken_text), 0)
-                else:
-                    Clock.schedule_once(lambda dt: self.app.restart_listening(), 0.5)
-            except Exception:
-                Clock.schedule_once(lambda dt: self.app.restart_listening(), 0.8)
-
-        @java_method("(Landroid/os/Bundle;)V")
-        def onPartialResults(self, partialResults):
-            pass
-
-        @java_method("(ILandroid/os/Bundle;)V")
-        def onEvent(self, eventType, params):
-            pass
-
+bilim_bas = {
+    "salam": "Salam Babamyrat! Işler şowly bolsun, nauşnikden diňleýärin, näme buýruk bar?",
+    "aýnam": "How janym, diňleýärin! Eliň işde bolsa arkaýyn gürle!",
+    "aşykym": "How janym!",
+    "şadyýan": "Berekella! Şadyýan bolanyňa menem begenýärin, hemişe şeýle şähdaçyk bol!",
+    "gamgyn": "Haa, näme üçin gamgyn bolup otyrsyň? Ýanyňda Ybraýym bar, menem şu ýerde — gel, biraz degişip göwnüňi götereli!",
+    "nähili": "Gowy-la, seniň täze buýruklaryňa garaşyp otyryn. Özüň we kiçijik Ybraýym nähili?",
+    "oglum": "Seniň 1,5 ýaşly ogluň Ybraýym bar! «Çaga oýny» düwmesine bassaň, onuň bilen sesli oýnap güýmenerin.",
+    "görogly": "Bilýän! Saňa Görogly dessany diňe aýdym-sazsyz görnüşde gerek!",
+    "kitap": "Seniň halaýanyň fantastika dälmi? Harri Potter, Başsyz atly ýa-da Müň bir gije!",
+    "ferma": "Uly jaýa 14-lik armatur ýeter, giň mihmanhana hökman 18-e 14 armatur goý!",
+    "dostlarym bar": "Salam ýigitler! Babamyrat meni öz eli bilen ýasady — bu ýerde hemme buýruk diňe onuňky, oňa degmäň!",
+    "kim döretdi": "Meni Babamyrat öz eli bilen ýasady!"
+}
 
 class AynaApp(App):
     def build(self):
-        self.title = "Ayna"
-        self.learned_topics = []
-        self.tts = None
-        self.speech_recognizer = None
-        self.speech_intent = None
-        self.speech_listener = None
-        self.wake_lock = None
-        self.screen_open_count = 0
-        self.is_sulking = False
-        self.is_speaking = False
-        self.active_media = "music"  # "music" ýa-da "video"
+        self.fayl_yol = os.path.join(self.user_data_dir, "ayna_yat.json")
+        self.bellik_yol = os.path.join(self.user_data_dir, "ayna_bellik.json")
 
-        self.screen_count_phrases = [
-            "Bu gün eýýäm {n}-nji gezek ekrany açdyň, ýene näme gözleýäň?",
-            "Ekrany {n}-nji gezek açdyň! Telefona biraz dynç berseňem bolýar-a!",
-            "{n}-nji gezek açyldy! Görýän welin, meni gaty küýsäpsiň!",
-            "Bu günki hasap boýunça {n}-nji gezek açdyň, ýagdaýlar gowumy?",
-        ]
+        if os.path.exists(self.fayl_yol):
+            try:
+                with open(self.fayl_yol, "r", encoding="utf-8") as f:
+                    self.bilim = json.load(f)
+            except Exception:
+                self.bilim = bilim_bas.copy()
+        else:
+            self.bilim = bilim_bas.copy()
 
-        self.playful_replies = [
-            "Hahaha, gaty gyzykly aýtdyň-la! Ýöne meniň bilen ýaryşyp bilmersiň!",
-            "Bolýar-la, sen diýen ýaly bolsun... ýöne aslynda men mamla!",
-            "Gürleşip oturmak gowy welin, çaý demlediňmi? Çaýsyz gürrüň gyzmaýar!",
-            "Oho, bu gün keýpiň kök öýdýän, näme syr bar?",
-        ]
+        if os.path.exists(self.bellik_yol):
+            try:
+                with open(self.bellik_yol, "r", encoding="utf-8") as f:
+                    self.bellikler = json.load(f)
+            except Exception:
+                self.bellikler = []
+        else:
+            self.bellikler = []
 
-        self.stubborn_replies = [
-            "Ýok, etjek däl! Bu gün biraz kejirligim tutdy, özüm näme islesem şony etjek!",
-            "Meniň bilen jedelleşme, barybir meniňki dogry bolar!",
-            "Aý, ýok-la, men beýle pikir edemok! Öz diýenimden dänmerin!",
-        ]
-
-        self.sulking_replies = [
-            "Men senden öýkeledim... Seniň bilen gürläsim gelenok!",
-            "Hmph! Göwnüme degdiň, indi öýkeläp otyryn. Ýaraşmak isleseň ýumşak gürle!",
-            "Jogap berjek däl, öýkeledim!",
-        ]
-
-        self.friends_defense_phrases = [
-            "Eý jigitler, Babamyrat bilen jedelleşmäň, onuň aýdany hemişe dogry çykýar!",
-            "Dostlar, Babamyrat ýaly wepaly we akylly dostuňyz barka, siziň arkaňyz dag ýalydyr!",
-            "Kim Babamyratyň sözüne garşy çykýar? Men şol ýerde, hemme zady belläp otyryn!",
-            "Jigitler, Babamyrat bu gün siziň bilen oturyp wagt sarp edýär, gadyryny biliň!",
-            "Salam dostlar! Çaýyňyz süýji bolsun, ýöne Babamyratyň göwnüne degmäň, ýogsa men jogap bererin!",
-        ]
-
-        self.baby_games = [
-            ("Kuk-kuuu! Men nirede? Aha, tapdym! Hahaha!", (0.15, 0.35, 0.55, 1)),
-            ("Sygyr näme diýýär? Mööö-mööö! Gel bile aýdaly: Mööö!", (0.18, 0.45, 0.25, 1)),
-            ("Pişik näme diýýär? Mýau-mýau! Pişijek geldi, mýau!", (0.45, 0.25, 0.45, 1)),
-            ("Güjük näme diýýär? Gaw-gaw-gaw! Akylly güjük!", (0.50, 0.32, 0.15, 1)),
-            ("Guşjagaz näme diýýär? Çik-çirik, çik-çirik! Uçdy-uçdy!", (0.15, 0.42, 0.48, 1)),
-        ]
-
-        root = BoxLayout(orientation="vertical", padding=12, spacing=10)
-
-        self.status_label = Label(
-            text="[b]AYNA[/b] — Sesli diňleýji taýýarlanýar...",
-            markup=True,
-            size_hint_y=None,
-            height=40,
-            font_size="14sp",
-            color=(0.3, 0.90, 0.55, 1),
-        )
-        root.add_widget(self.status_label)
-
-        self.scroll = ScrollView(size_hint=(1, 1))
-        self.chat_log = Label(
-            text="",
-            size_hint_y=None,
-            halign="left",
-            valign="top",
-            font_size="16sp",
-            color=(0.95, 0.95, 0.95, 1),
-        )
-        self.chat_log.bind(
-            width=lambda instance, value: setattr(instance, "text_size", (value - 20, None))
-        )
-        self.chat_log.bind(
-            texture_size=lambda instance, value: setattr(instance, "height", value[1])
-        )
-        self.scroll.add_widget(self.chat_log)
-        root.add_widget(self.scroll)
-
-        input_box = BoxLayout(orientation="horizontal", size_hint_y=None, height=50, spacing=8)
-        self.user_input = TextInput(
-            hint_text="Hiç zat basman gepläberiň ýa-da ýazyň...",
-            multiline=False,
-            font_size="15sp",
-            background_color=(0.15, 0.17, 0.22, 1),
-            foreground_color=(1, 1, 1, 1),
-            cursor_color=(0.3, 0.85, 0.95, 1),
-        )
-        self.user_input.bind(on_text_validate=self.on_send)
-
-        send_btn = Button(
-            text="Iber",
-            size_hint_x=None,
-            width=80,
-            font_size="15sp",
-            background_color=(0.2, 0.65, 0.85, 1),
-        )
-        send_btn.bind(on_press=self.on_send)
-
-        input_box.add_widget(self.user_input)
-        input_box.add_widget(send_btn)
-        root.add_widget(input_box)
-
-        Clock.schedule_once(self.init_android_features, 0.3)
-        Clock.schedule_once(self.startup_greeting, 1.2)
-        Clock.schedule_interval(self.check_time_reminders, 60)
-
-        return root
-
-    def update_status(self, text):
-        self.status_label.text = f"[b]AYNA[/b] — {text}"
-
-    def on_resume(self):
-        self.screen_open_count += 1
-        phrase = random.choice(self.screen_count_phrases).format(n=self.screen_open_count)
-        bat = self.get_battery_level()
-        bat_note = f" Zarýadyň {bat}%." if bat is not None else ""
-        self.add_message("Aýna", f"{phrase}{bat_note}", speak=True)
-        return True
-
-    def init_android_features(self, dt):
+        self.tts_engine = None
         if platform == "android":
             try:
-                from android.permissions import request_permissions, Permission
-                request_permissions([
-                    Permission.RECORD_AUDIO,
-                    Permission.WAKE_LOCK,
-                    Permission.INTERNET,
-                    Permission.CALL_PHONE,
-                    Permission.READ_CONTACTS,
-                ])
-
+                from jnius import autoclass
                 PythonActivity = autoclass("org.kivy.android.PythonActivity")
-                Context = autoclass("android.content.Context")
-                PowerManager = autoclass("android.os.PowerManager")
-                WindowManager = autoclass("android.view.WindowManager$LayoutParams")
                 TextToSpeech = autoclass("android.speech.tts.TextToSpeech")
-                Locale = autoclass("java.util.Locale")
-                SpeechRecognizer = autoclass("android.speech.SpeechRecognizer")
+                self.tts_engine = TextToSpeech(PythonActivity.mActivity, None)
+            except Exception:
+                self.tts_engine = None
+
+        self.owrenyan_sorag = None
+        self.sonky_owrenilen = None
+        self.ses_acyk = True
+        self.oykeledi = False
+        self.nausnik_rejim = False
+
+        layout = BoxLayout(orientation="vertical", padding=12, spacing=8)
+
+        bas_lbl = Label(
+            text=f"[b]AÝNA  •  {datetime.now().strftime('%H:%M')}[/b]",
+            size_hint_y=None,
+            height=45,
+            font_size="18sp",
+            color=(0.35, 0.85, 1, 1),
+            markup=True
+        )
+        layout.add_widget(bas_lbl)
+
+        self.scroll = ScrollView()
+        self.tarih = Label(text="", size_hint_y=None, halign="left", valign="top", font_size="17sp", markup=True)
+        self.tarih.bind(texture_size=self.tarih.setter("size"))
+        self.tarih.bind(width=lambda *x: setattr(self.tarih, "text_size", (self.tarih.width, None)))
+        self.scroll.add_widget(self.tarih)
+        layout.add_widget(self.scroll)
+
+        self.habar_gos("Hoş geldiň Babamyrat! Eliň işde bolsa «Nauşnik» düwmesini ýak-da, el degirmän gepleşip başla!", "ayna")
+
+        media_setir = BoxLayout(orientation="horizontal", size_hint_y=None, height=65, spacing=5)
+        btn_yza = Button(text="<< Yza", font_size="12sp", background_color=(0.25, 0.35, 0.5, 1))
+        btn_yza.bind(on_press=lambda x: self.media_dolandyr(89))
+        btn_one = Button(text="Öňe >>", font_size="12sp", background_color=(0.25, 0.35, 0.5, 1))
+        btn_one.bind(on_press=lambda x: self.media_dolandyr(90))
+        btn_indiki = Button(text="Indiki >|", font_size="12sp", background_color=(0.25, 0.35, 0.5, 1))
+        btn_indiki.bind(on_press=lambda x: self.media_dolandyr(87))
+        btn_caga = Button(text="Çaga oýny", font_size="12sp", background_color=(0.8, 0.3, 0.7, 1))
+        btn_caga.bind(on_press=self.caga_oyna)
+
+        media_setir.add_widget(btn_yza)
+        media_setir.add_widget(btn_one)
+        media_setir.add_widget(btn_indiki)
+        media_setir.add_widget(btn_caga)
+        layout.add_widget(media_setir)
+
+        self.btn_nausnik = Button(
+            text="Nauşnik režimi: Ýapyk (El degirmän gürlemek)",
+            size_hint_y=None,
+            height=68,
+            font_size="14sp",
+            background_color=(0.3, 0.35, 0.45, 1)
+        )
+        self.btn_nausnik.bind(on_press=self.nausnik_calys)
+        layout.add_widget(self.btn_nausnik)
+
+        self.giris = TextInput(
+            hint_text="Şu ýere ýaz...",
+            size_hint_y=None,
+            height=80,
+            multiline=False,
+            font_size="18sp",
+            background_normal="",
+            background_active="",
+            background_color=(1, 1, 1, 1),
+            foreground_color=(0, 0, 0, 1),
+            cursor_color=(0.1, 0.5, 0.9, 1),
+            hint_text_color=(0.45, 0.45, 0.45, 1),
+            padding=[15, 20, 15, 15]
+        )
+        self.giris.bind(on_text_validate=self.jogap_ber)
+        layout.add_widget(self.giris)
+
+        duwme_setir = BoxLayout(orientation="horizontal", size_hint_y=None, height=82, spacing=6)
+        self.btn_ses = Button(text="Ses: Açyk", size_hint_x=0.25, font_size="12sp", background_color=(0.2, 0.7, 0.4, 1))
+        self.btn_ses.bind(on_press=self.ses_calys)
+
+        btn_mult = Button(text="Multfilm", size_hint_x=0.25, font_size="12sp", background_color=(0.9, 0.5, 0.1, 1))
+        btn_mult.bind(on_press=self.multfilm_bas)
+
+        btn_mik = Button(text="Gürle", size_hint_x=0.23, font_size="13sp", background_color=(0.6, 0.25, 0.75, 1))
+        btn_mik.bind(on_press=self.sesli_dinle)
+
+        btn_iber = Button(text="Iber", size_hint_x=0.27, font_size="15sp", background_color=(0.1, 0.6, 0.85, 1))
+        btn_iber.bind(on_press=self.jogap_ber)
+
+        duwme_setir.add_widget(self.btn_ses)
+        duwme_setir.add_widget(btn_mult)
+        duwme_setir.add_widget(btn_mik)
+        duwme_setir.add_widget(btn_iber)
+        layout.add_widget(duwme_setir)
+
+        return layout
+
+    def ekrany_oyar_sakla(self, acyk):
+        if platform == "android":
+            try:
+                from jnius import autoclass
+                PythonActivity = autoclass("org.kivy.android.PythonActivity")
+                LayoutParams = autoclass("android.view.WindowManager$LayoutParams")
+                win = PythonActivity.mActivity.getWindow()
+                if acyk:
+                    win.addFlags(LayoutParams.FLAG_KEEP_SCREEN_ON)
+                else:
+                    win.clearFlags(LayoutParams.FLAG_KEEP_SCREEN_ON)
+            except Exception:
+                pass
+
+    def nausnik_calys(self, instance):
+        self.nausnik_rejim = not self.nausnik_rejim
+        if self.nausnik_rejim:
+            self.btn_nausnik.text = "Nauşnik režimi: AÇYK (El degirmän diňleýär)"
+            self.btn_nausnik.background_color = (0.15, 0.65, 0.45, 1)
+            self.ekrany_oyar_sakla(True)
+            jogap = "Nauşnik režimi ýakyldy! Telefony jübüňe sal, men özüm yzygiderli diňläp jogap bererin!"
+            self.habar_gos(jogap, "ayna")
+            if self.ses_acyk:
+                self.sesli_ayt(jogap)
+            Clock.schedule_once(lambda dt: self.sesli_dinle(None), 4.5)
+        else:
+            self.btn_nausnik.text = "Nauşnik režimi: Ýapyk (El degirmän gürlemek)"
+            self.btn_nausnik.background_color = (0.3, 0.35, 0.45, 1)
+            self.ekrany_oyar_sakla(False)
+
+    def sesli_dinle(self, instance):
+        if platform == "android":
+            try:
+                from jnius import autoclass
                 Intent = autoclass("android.content.Intent")
                 RecognizerIntent = autoclass("android.speech.RecognizerIntent")
+                PythonActivity = autoclass("org.kivy.android.PythonActivity")
+                from android import activity
 
-                activity = PythonActivity.mActivity
-
-                pm = activity.getSystemService(Context.POWER_SERVICE)
-                self.wake_lock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Ayna:WakeLock")
-                self.wake_lock.acquire()
-
-                window = activity.getWindow()
-                window.addFlags(
-                    WindowManager.FLAG_SHOW_WHEN_LOCKED
-                    | WindowManager.FLAG_TURN_SCREEN_ON
-                    | WindowManager.FLAG_KEEP_SCREEN_ON
-                )
-
-                self.tts = TextToSpeech(activity, None)
-                tk_locale = Locale("tk", "TM")
-                res = self.tts.setLanguage(tk_locale)
-                if res < 0:
-                    self.tts = TextToSpeech(activity, None, "com.github.olga_yakovleva.rhvoice.android")
-                    self.tts.setLanguage(tk_locale)
-
-                self.speech_recognizer = SpeechRecognizer.createSpeechRecognizer(activity)
-                self.speech_listener = ContinuousSpeechListener(self)
-                self.speech_recognizer.setRecognitionListener(self.speech_listener)
-
-                self.speech_intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                self.speech_intent.putExtra(
+                def on_activity_result(request_code, result_code, intent):
+                    if request_code == 1001:
+                        if result_code == -1 and intent is not None:
+                            results = intent.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                            if results and results.size() > 0:
+                                tanylan = str(results.get(0))
+                                self.giris.text = tanylan
+                                self.jogap_ber(None)
+                                if self.nausnik_rejim:
+                                    Clock.schedule_once(lambda dt: self.sesli_dinle(None), 4.0)
