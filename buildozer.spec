@@ -1,6 +1,6 @@
 [app]
 title = Ayna
-icon.filename = %(source.dir)s/icon.png
+# icon.filename = %(source.dir)s/icon.png
 package.name = ayna
 package.domain = org.babamyrat
 source.dir = .
