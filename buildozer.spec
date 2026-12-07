@@ -1,31 +1,22 @@
 [app]
-
 title = Ayna
+icon.filename = %(source.dir)s/icon.png
 package.name = ayna
 package.domain = org.babamyrat
-
 source.dir = .
-source.include_exts = py,png,jpg,kv,atlas,json,ttf
-
+source.include_exts = py,png,jpg,kv,atlas,json
 version = 2.0
-
-# Wersiýa belgisi goýman diňe kivy ýazyň, p4a özi gabat gelýänini saýlar
-requirements = python3,kivy
-
+requirements = python3,kivy,pyjnius
 orientation = portrait
 fullscreen = 0
-
-android.permissions = INTERNET
-
-# Default we durnukly SDK/NDK sazlamalary
-android.api = 33
-android.minapi = 21
+android.permissions = INTERNET,READ_EXTERNAL_STORAGE,READ_MEDIA_VIDEO
+android.api = 34
+android.minapi = 24
+android.ndk_api = 24
+android.ndk = 28c
+android.archs = arm64-v8a
 android.accept_sdk_license = True
 
-android.archs = arm64-v8a
-android.allow_backup = True
-
 [buildozer]
-
-log_level = 2
+log_level = 1
 warn_on_root = 1
