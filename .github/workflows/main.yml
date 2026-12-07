@@ -1,22 +1,44 @@
-[app]
-title = Ayna
-icon.filename = %(source.dir)s/icon.png
-package.name = ayna
-package.domain = org.babamyrat
-source.dir = .
-source.include_exts = py,png,jpg,kv,atlas,json
-version = 2.0
-requirements = python3,kivy
-orientation = portrait
-fullscreen = 0
-android.permissions = INTERNET,READ_EXTERNAL_STORAGE,READ_MEDIA_VIDEO
-android.api = 34
-android.minapi = 24
-android.ndk_api = 21
-android.ndk = 28c
-android.archs = arm64-v8a
-android.accept_sdk_license = True
+name: Build Ayna APK
 
-[buildozer]
-log_level = 1
-warn_on_root = 1
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Kodlary almak
+        uses: actions/checkout@v4
+
+      - name: Python 3.10 gurnamak
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Sistemanyň paketlerini we Buildozer gurnamak
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git zip unzip openjdk-17-jdk python3-pip autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 cmake libffi-dev libssl-dev
+          pip install --upgrade pip
+          pip install buildozer==1.5.0 cython==0.29.33
+
+      - name: Buildozer keşi (Cache)
+        uses: actions/cache@v4
+        with:
+          path: |
+            .buildozer
+            ~/.buildozer
+          key: ${{ runner.os }}-buildozer-v2-${{ hashFiles('buildozer.spec') }}
+
+      - name: Ayna APK ýygnamak
+        run: |
+          yes | buildozer -v android debug
+
+      - name: Taýýar APK faýlyny ýüklemek
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ayna-Android-APK
+          path: bin/*.apk
