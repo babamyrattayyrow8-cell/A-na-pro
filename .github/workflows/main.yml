@@ -15,18 +15,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Create Ayna Icon Automatically
-        run: |
-          pip install pillow || true
-          python3 -c "from PIL import Image, ImageDraw; img = Image.new('RGBA', (512, 512), (15, 23, 42, 255)); d = ImageDraw.Draw(img); d.ellipse((80, 80, 432, 432), fill=(56, 189, 248, 255)); d.ellipse((145, 65, 455, 375), fill=(15, 23, 42, 255)); img.save('icon.png', 'PNG')"
-
       - name: Install Android Build-Tools and Aidl
         run: |
           script -q -c "yes | buildozer android update" /dev/null || true
           SDK_DIR="/github/home/.buildozer/android/platform/android-sdk"
           SDKMGR=$(find $SDK_DIR -name sdkmanager | head -n 1)
           yes | $SDKMGR --sdk_root=$SDK_DIR --licenses || true
-          $SDKMGR --sdk_root=$SDK_DIR "build-tools;34.0.0" "platforms;android-34"
+          $SDKMGR --sdk_root=$SDK_DIR "build-tools;33.0.2" "platforms;android-33"
 
       - name: Build APK
         run: |
@@ -37,3 +32,4 @@ jobs:
         with:
           name: Ayna-APK
           path: bin/*.apk
+          
