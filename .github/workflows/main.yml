@@ -1,34 +1,20 @@
-name: Build Ayna APK
+[app]
+title = Ayna
+package.name = ayna
+package.domain = org.babamyrat
+source.dir = .
+source.include_exts = py,png,jpg,kv,atlas
+version = 1.0
+requirements = python3,kivy
+orientation = portrait
+fullscreen = 0
+android.permissions = INTERNET
+android.api = 33
+android.minapi = 21
+android.ndk = 28c
+android.archs = arm64-v8a
+android.accept_sdk_license = True
 
-on:
-  push:
-    branches: [ main ]
-  workflow_dispatch:
-
-jobs:
-  build:
-    runs-on: ubuntu-22.04
-    container:
-      image: kivy/buildozer:latest
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Install Android Build-Tools and Aidl
-        run: |
-          script -q -c "yes | buildozer android update" /dev/null || true
-          SDK_DIR="/github/home/.buildozer/android/platform/android-sdk"
-          SDKMGR=$(find $SDK_DIR -name sdkmanager | head -n 1)
-          yes | $SDKMGR --sdk_root=$SDK_DIR --licenses || true
-          $SDKMGR --sdk_root=$SDK_DIR "build-tools;33.0.2" "platforms;android-33"
-
-      - name: Build APK
-        run: |
-          script -e -q -c "yes | buildozer android debug" /dev/null
-
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: Ayna-APK
-          path: bin/*.apk
+[buildozer]
+log_level = 2
+warn_on_root = 1
