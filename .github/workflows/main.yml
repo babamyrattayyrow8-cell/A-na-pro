@@ -25,12 +25,10 @@ jobs:
 
       - name: Build APK
         run: |
-          sed -i 's/log_level = 1/log_level = 2/g' buildozer.spec
-          script -e -q -c "yes | buildozer android debug" /dev/null | tail -n 45
+          script -e -q -c "yes | buildozer android debug" /dev/null
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: Ayna-APK
           path: bin/*.apk
-          
