@@ -4,7 +4,7 @@ package.name = ayna
 package.domain = org.babamyrat
 source.dir = .
 source.include_exts = py,kv,png,jpg,jpeg,json,atlas
-version = 1.1.2
+version = 1.1.3
 requirements = python3,kivy,pyjnius
 orientation = portrait
 fullscreen = 0
@@ -15,7 +15,7 @@ android.minapi = 21
 android.ndk = 25b
 android.archs = arm64-v8a
 android.accept_sdk_license = True
-p4a.branch = 2024.01.21
+p4a.branch = master
 android.allow_backup = True
 
 [buildozer]
