@@ -16,10 +16,10 @@ from kivy.utils import platform
 
 
 CAGA_GUYMENJE = [
-    "Hany Ybraýym jan, eljagazlaryňy çarpyp gör: çapak-çapak-çapak!",
+    "Hany Ybraýym jan, eljagazlaryňy çarpyp gör!",
     "Güjük nähili ses edýär: haw-haw-haw!",
     "Pişik nähili ses edýär: miýaw-miýaw!",
-    "Otly nädip gidýär: çuf-çuf-çuf, tu-tuuu!",
+    "Otly nädip gidýär: çuf-çuf-çuf!",
     "Sygyr nähili ses edýär: mööö-mööö!",
 ]
 
@@ -53,16 +53,21 @@ class AynaApp(App):
         self.bellikler = []
         self.oykeledi = False
         self.ses_acyk = True
-        self.nausnik_rejim = False
         self.tts_engine = None
         self._speech_callback_bound = False
-        self._incoming_listener = None
+        self._recognizer_intent = None
 
-        self.fayl_yol = os.path.join(self.user_data_dir, "ayna_yat.json")
-        self.bellik_yol = os.path.join(self.user_data_dir, "ayna_bellik.json")
+        self.fayl_yol = os.path.join(
+            self.user_data_dir, "ayna_yat.json"
+        )
+        self.bellik_yol = os.path.join(
+            self.user_data_dir, "ayna_bellik.json"
+        )
 
         layout = BoxLayout(
-            orientation="vertical", padding=10, spacing=7
+            orientation="vertical",
+            padding=10,
+            spacing=7,
         )
 
         self.scroll = ScrollView(do_scroll_x=False)
@@ -78,37 +83,23 @@ class AynaApp(App):
         self.scroll.add_widget(self.tarih)
         layout.add_widget(self.scroll)
 
-        media = BoxLayout(
-            size_hint_y=None, height=58, spacing=5
-        )
-        for at, kod in (
-            ("<< Yza", 89),
-            ("Oýnat/Dur", 85),
-            ("Indiki >|", 87),
-        ):
-            btn = Button(text=at)
-            btn.bind(
-                on_press=lambda _btn, key=kod:
-                self.media_dolandyr(key)
-            )
-            media.add_widget(btn)
-        layout.add_widget(media)
-
         main_buttons = BoxLayout(
-            size_hint_y=None, height=58, spacing=5
+            size_hint_y=None,
+            height=58,
+            spacing=5,
         )
 
         contact_btn = Button(
             text="Kontaktlar",
             background_color=(0.2, 0.5, 0.9, 1),
         )
-        contact_btn.bind(on_press=self.kontakty_gorkez)
+        contact_btn.bind(on_press=lambda _instance: self.kontakty_gorkez())
 
         video_btn = Button(
             text="Wideo",
             background_color=(0.9, 0.5, 0.1, 1),
         )
-        video_btn.bind(on_press=self.multfilm_bas)
+        video_btn.bind(on_press=self.wideo_ac)
 
         child_btn = Button(
             text="Çaga oýny",
@@ -116,8 +107,9 @@ class AynaApp(App):
         )
         child_btn.bind(on_press=self.caga_oyna)
 
-        for btn in (contact_btn, video_btn, child_btn):
-            main_buttons.add_widget(btn)
+        main_buttons.add_widget(contact_btn)
+        main_buttons.add_widget(video_btn)
+        main_buttons.add_widget(child_btn)
         layout.add_widget(main_buttons)
 
         self.giris = TextInput(
@@ -131,7 +123,9 @@ class AynaApp(App):
         layout.add_widget(self.giris)
 
         controls = BoxLayout(
-            size_hint_y=None, height=70, spacing=5
+            size_hint_y=None,
+            height=58,
+            spacing=5,
         )
 
         self.btn_ses = Button(text="Ses: Açyk")
@@ -149,12 +143,15 @@ class AynaApp(App):
         )
         send.bind(on_press=self.jogap_ber)
 
-        for btn in (self.btn_ses, microphone, send):
-            controls.add_widget(btn)
+        controls.add_widget(self.btn_ses)
+        controls.add_widget(microphone)
+        controls.add_widget(send)
         layout.add_widget(controls)
+
         return layout
 
     def on_start(self):
+        os.makedirs(self.user_data_dir, exist_ok=True)
         self.maglumat_yukle()
         if platform == "android":
             self.android_tayynla()
@@ -162,6 +159,76 @@ class AynaApp(App):
     def on_stop(self):
         self.yat_sakla()
         self.bellik_sakla()
+
+    def _taryh_uzalt(self, label, size):
+        label.height = size[1] + 20
+        Clock.schedule_once(
+            lambda _dt: setattr(self.scroll, "scroll_y", 0),
+            0,
+        )
+
+    def _taryh_ginislik(self, _scroll, width):
+        self.tarih.width = width
+        self.tarih.text_size = (max(0, width - 20), None)
+
+    def habar_gos(self, tekst):
+        self.tarih.text += "\n" + tekst + "\n"
+
+    def yat_sakla(self):
+        try:
+            with open(
+                self.fayl_yol,
+                "w",
+                encoding="utf-8",
+            ) as file:
+                json.dump(
+                    self.bilim,
+                    file,
+                    ensure_ascii=False,
+                    indent=2,
+                )
+        except (OSError, TypeError):
+            pass
+
+    def bellik_sakla(self):
+        try:
+            with open(
+                self.bellik_yol,
+                "w",
+                encoding="utf-8",
+            ) as file:
+                json.dump(
+                    self.bellikler,
+                    file,
+                    ensure_ascii=False,
+                    indent=2,
+                )
+        except (OSError, TypeError):
+            pass
+
+    def maglumat_yukle(self):
+        try:
+            if os.path.exists(self.fayl_yol):
+                with open(
+                    self.fayl_yol,
+                    "r",
+                    encoding="utf-8",
+                ) as file:
+                    data = json.load(file)
+                    if isinstance(data, dict):
+                        self.bilim.update(data)
+
+            if os.path.exists(self.bellik_yol):
+                with open(
+                    self.bellik_yol,
+                    "r",
+                    encoding="utf-8",
+                ) as file:
+                    data = json.load(file)
+                    if isinstance(data, list):
+                        self.bellikler = data
+        except (OSError, ValueError, TypeError):
+            pass
 
     def android_tayynla(self):
         try:
@@ -175,142 +242,224 @@ class AynaApp(App):
             activity = (
                 autoclass("org.kivy.android.PythonActivity").mActivity
             )
-
-            self.tts_engine = autoclass(
+            TextToSpeech = autoclass(
                 "android.speech.tts.TextToSpeech"
-            )(activity, None)
+            )
+            self.tts_engine = TextToSpeech(activity, None)
 
             rugsatlar = [
                 Permission.RECORD_AUDIO,
                 Permission.READ_CONTACTS,
-                Permission.READ_PHONE_STATE,
-                Permission.CALL_PHONE,
-                Permission.ANSWER_PHONE_CALLS,
             ]
 
-            kem = [p for p in rugsatlar
-                   if not check_permission(p)]
+            kem = [
+                rugsat
+                for rugsat in rugsatlar
+                if not check_permission(rugsat)
+            ]
 
             if kem:
-                request_permissions(kem, self.rugsat_netijesi)
-            else:
-                self.jaň_dinlegicini_basla()
+                request_permissions(
+                    kem,
+                    self.rugsat_netijesi,
+                )
         except Exception as exc:
-            self.habar_gos("Android rugsady açylmady: " + str(exc))
+            self.habar_gos(
+                "Android sazlamasy açylmady: " + str(exc)
+            )
 
-    def rugsat_netijesi(self, permissions, grants):
-        if grants and all(grants):
-            self.jaň_dinlegicini_basla()
+    def rugsat_netijesi(self, _permissions, grants):
+        if not grants:
+            self.habar_gos("Käbir rugsatlar berilmedi.")
 
-    def jaň_dinlegicini_basla(self):
-        if platform != "android":
+    def ses_calys(self, _instance):
+        self.ses_acyk = not self.ses_acyk
+        self.btn_ses.text = (
+            "Ses: Açyk" if self.ses_acyk else "Ses: Ýapyk"
+        )
+
+    def sesli_ayt(self, tekst):
+        if platform != "android" or not self.tts_engine:
             return
-
         try:
-            from jnius import (
-                autoclass,
-                PythonJavaClass,
-                java_method,
+            self.tts_engine.speak(
+                tekst,
+                0,
+                None,
+                "ayna_cevap",
             )
-
-            activity = (
-                autoclass("org.kivy.android.PythonActivity").mActivity
-            )
-            Context = autoclass("android.content.Context")
-            TelephonyManager = autoclass(
-                "android.telephony.TelephonyManager"
-            )
-            PhoneStateListener = autoclass(
-                "android.telephony.PhoneStateListener"
-            )
-
-            app = self
-
-            class JaňDinlegici(PythonJavaClass):
-                __javainterfaces__ = [
-                    "android/telephony/PhoneStateListener"
-                ]
-
-                @java_method("(ILjava/lang/String;)V")
-                def onCallStateChanged(self, state, number):
-                    Clock.schedule_once(
-                        lambda _dt: app.jaň_statusy(state, number),
-                        0,
-                    )
-
-            listener = JaňDinlegici()
-            manager = activity.getSystemService(
-                Context.TELEPHONY_SERVICE
-            )
-            manager.listen(
-                listener,
-                PhoneStateListener.LISTEN_CALL_STATE,
-            )
-            self._incoming_listener = listener
-            self.habar_gos("Gelen jaň dinlemek açyldy.")
-        except Exception as exc:
-            self.habar_gos("Jaň dinlegiji açylmady: " + str(exc))
-
-    def jaň_statusy(self, state, number):
-        try:
-            from jnius import autoclass
-            TelephonyManager = autoclass(
-                "android.telephony.TelephonyManager"
-            )
-
-            if state == TelephonyManager.CALL_STATE_RINGING:
-                text = "Gelen jaň"
-                if number:
-                    text += ": " + str(number)
-                self.habar_gos(text)
-                self.sesli_ayt(text)
-            elif state == TelephonyManager.CALL_STATE_OFFHOOK:
-                self.habar_gos("Jaň dowam edýär.")
-            else:
-                self.habar_gos("Jaň gutardy.")
         except Exception:
             pass
 
-    def gelen_jany_ogotur(self):
+    def sesli_dinle(self, _instance):
         if platform != "android":
+            self.habar_gos(
+                "Sesli tanamak diňe Android enjamynda işleýär."
+            )
             return
+
         try:
             from jnius import autoclass
-            activity = (
-                autoclass("org.kivy.android.PythonActivity").mActivity
+            from android import activity
+            from android.permissions import (
+                Permission,
+                check_permission,
+                request_permissions,
             )
-            Context = autoclass("android.content.Context")
-            tm = activity.getSystemService(Context.TELECOM_SERVICE)
-            tm.endCall()
-            self.habar_gos("Gelen jaň öçürildi.")
-        except Exception as exc:
-            self.habar_gos("Jaňy öçürip bolmady: " + str(exc))
 
-    def gelen_jany_al(self):
-        if platform != "android":
+            if not check_permission(Permission.RECORD_AUDIO):
+                request_permissions(
+                    [Permission.RECORD_AUDIO],
+                    self.ses_rugsat_netijesi,
+                )
+                return
+
+            self._ses_basyarla(activity, autoclass)
+        except Exception:
+            self.habar_gos("Sesli tanama açylmady.")
+
+    def ses_rugsat_netijesi(self, _permissions, grants):
+        if grants and all(grants):
+            try:
+                from jnius import autoclass
+                from android import activity
+                self._ses_basyarla(activity, autoclass)
+            except Exception:
+                pass
+
+    def _ses_basyarla(self, activity, autoclass):
+        Intent = autoclass("android.content.Intent")
+        RecognizerIntent = autoclass(
+            "android.speech.RecognizerIntent"
+        )
+        PythonActivity = autoclass(
+            "org.kivy.android.PythonActivity"
+        )
+
+        if not self._speech_callback_bound:
+            activity.bind(on_activity_result=self.ses_netijesi)
+            self._speech_callback_bound = True
+
+        self._recognizer_intent = RecognizerIntent
+
+        intent = Intent(
+            RecognizerIntent.ACTION_RECOGNIZE_SPEECH
+        )
+        intent.putExtra(
+            RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+            RecognizerIntent.LANGUAGE_MODEL_FREE_FORM,
+        )
+        intent.putExtra(
+            RecognizerIntent.EXTRA_LANGUAGE,
+            "tk-TM",
+        )
+        PythonActivity.mActivity.startActivityForResult(
+            intent,
+            1001,
+        )
+
+    def ses_netijesi(self, request_code, result_code, intent):
+        if request_code != 1001:
             return
-        try:
-            from jnius import autoclass
-            activity = (
-                autoclass("org.kivy.android.PythonActivity").mActivity
+
+        if result_code == -1 and intent:
+            results = intent.getStringArrayListExtra(
+                self._recognizer_intent.EXTRA_RESULTS
             )
-            Context = autoclass("android.content.Context")
-            tm = activity.getSystemService(Context.TELECOM_SERVICE)
-            tm.acceptRingingCall()
-            self.habar_gos("Jaň kabul edildi.")
-        except Exception as exc:
-            self.habar_gos("Jaňy kabul edip bolmady: " + str(exc))
+            if results and results.size() > 0:
+                self.giris.text = str(results.get(0))
+                self.jogap_ber(None)
 
-    def kontaktly_gorkez(self, _instance):
-        self.kontakty_gorkez()
+    def wideo_ac(self, _instance=None):
+        if platform == "android":
+            webbrowser.open("https://www.youtube.com/")
+        else:
+            webbrowser.open("https://www.youtube.com/")
+        self.habar_gos("Wideo sahypasyny açdym.")
 
-    def kontaktly_gorkez_popup(self):
-        pass
+    def caga_oyna(self, _instance=None):
+        jogap = random.choice(CAGA_GUYMENJE)
+        self.habar_gos("Aýna: " + jogap)
+        if self.ses_acyk:
+            self.sesli_ayt(jogap)
 
-    def kontaktly_gorkez(self):
-        if platform != "android":
-            self.habar_gos("Kontaktlar Android enjamynda işleýär.")
+    def jogap_ber(self, _instance):
+        sorag = self.giris.text.strip()
+        if not sorag:
             return
+
+        self.giris.text = ""
+        self.habar_gos("Sen: " + sorag)
+        key = arassala(sorag)
+
+        if key in ("wideo", "multfilm"):
+            self.wideo_ac()
+            jogap = "Wideo sahypasyny açdym."
+
+        elif key in ("kontaktlar", "kontakt"):
+            jogap = self.kontakty_gorkez()
+
+        elif key in ("çaga oýny", "caga oyny"):
+            jogap = random.choice(CAGA_GUYMENJE)
+
+        elif key.startswith("öwret ") or key.startswith("owret "):
+            jogap = self._owret(sorag)
+
+        elif key.startswith("bellik "):
+            bellik = sorag.split(" ", 1)[1].strip()
+            if bellik:
+                self.bellikler.append(bellik)
+                self.bellik_sakla()
+            jogap = "Bellik saklandy."
+
+        elif key in ("bellikler", "belliklerimi görkez"):
+            jogap = "\n".join(
+                f"{i + 1}. {x}"
+                for i, x in enumerate(self.bellikler)
+            ) or "Bellik ýok."
+
+        elif any(word in key for word in ("samsyk", "akmak", "gödek")):
+            self.oykeledi = True
+            jogap = random.choice(OYKE_JOGAPLARY)
+
+        elif self.oykeledi:
+            jogap = random.choice(OYKE_JOGAPLARY)
+
+        else:
+            jogap = self._bilimden_jogap_tap(key)
+
+        self.habar_gos("Aýna: " + jogap)
+        if self.ses_acyk:
+            self.sesli_ayt(jogap)
+
+    def _bilimden_jogap_tap(self, key):
+        for sorag in sorted(self.bilim, key=len, reverse=True):
+            if arassala(sorag) in key:
+                return self.bilim[sorag]
+        return "Muny häzir bilemok."
+
+    def _owret(self, tekst):
+        if " " not in tekst:
+            return "Şeýle ýaz: öwret sorag = jogap"
+
+        mazmun = tekst.split(" ", 1)[1].strip()
+        if "=" not in mazmun:
+            return "Şeýle ýaz: öwret sorag = jogap"
+
+        sorag, jogap = mazmun.split("=", 1)
+        sorag = arassala(sorag)
+        jogap = jogap.strip()
+
+        if sorag and jogap:
+            self.bilim[sorag] = jogap
+            self.yat_sakla()
+            return "Öwrendim!"
+
+        return "Sorag we jogap boş bolmaly däl."
+
+    def kontakty_gorkez(self):
+        if platform != "android":
+            return "Kontaktlar diňe Android enjamynda işleýär."
 
         try:
             from jnius import autoclass
@@ -333,22 +482,27 @@ class AynaApp(App):
 
             names = {}
             while cursor.moveToNext():
-                name = cursor.getString(
-                    cursor.getColumnIndex(Contracts.DISPLAY_NAME)
+                name_index = cursor.getColumnIndex(
+                    Contracts.DISPLAY_NAME
                 )
-                number = cursor.getString(
-                    cursor.getColumnIndex(Contracts.NUMBER)
+                number_index = cursor.getColumnIndex(
+                    Contracts.NUMBER
                 )
+                name = cursor.getString(name_index)
+                number = cursor.getString(number_index)
+
                 if name and number:
                     names[str(name)] = str(number)
+
             cursor.close()
 
             if not names:
-                self.habar_gos("Kontakt tapylmady.")
-                return
+                return "Kontakt tapylmady."
 
             box = BoxLayout(
-                orientation="vertical", padding=8, spacing=5
+                orientation="vertical",
+                padding=8,
+                spacing=5,
             )
             scroll = ScrollView(do_scroll_x=False)
             buttons = BoxLayout(
@@ -356,9 +510,7 @@ class AynaApp(App):
                 size_hint_y=None,
                 spacing=5,
             )
-            buttons.bind(
-                minimum_height=buttons.setter("height")
-            )
+            buttons.bind(minimum_height=buttons.setter("height"))
 
             popup = Popup(
                 title="Kontakty saýla",
@@ -373,35 +525,28 @@ class AynaApp(App):
                     height=70,
                 )
                 btn.bind(
-                    on_press=lambda _btn, n=name, p=number:
-                    self.kontakt_jany_et(n, p, popup)
+                    on_press=lambda _btn, n=number, p=popup:
+                    self.kontakty_jany_et(n, p)
                 )
                 buttons.add_widget(btn)
 
             scroll.add_widget(buttons)
             popup.open()
+            return "Kontakt sanawyny açdym."
+
         except Exception as exc:
-            self.habar_gos("Kontaktlary okap bolmady: " + str(exc))
+            return "Kontaktlary okap bolmady: " + str(exc)
 
-    def kontaktly_gorkez(self):
-        if platform != "android":
-            self.habar_gos("Kontaktlar Android enjamynda işleýär.")
-            return
-        self.kontakty_gorkez()
-
-    def kontakt_jany_et(self, name, number, popup):
+    def kontakty_jany_et(self, number, popup):
         popup.dismiss()
-        self.jany_et(number)
 
-    def jany_et(self, number):
         if platform != "android":
-            self.habar_gos("Jaň etmek Android enjamynda işleýär.")
             return
+
         try:
             from jnius import autoclass
             Intent = autoclass("android.content.Intent")
             Uri = autoclass("android.net.Uri")
-            Context = autoclass("android.content.Context")
             activity = (
                 autoclass("org.kivy.android.PythonActivity").mActivity
             )
@@ -411,225 +556,6 @@ class AynaApp(App):
         except Exception as exc:
             self.habar_gos("Jaň açylmady: " + str(exc))
 
-    def _taryh_uzalt(self, label, size):
-        label.height = size[1] + 20
-        Clock.schedule_once(
-            lambda _dt:
-            setattr(self.scroll, "scroll_y", 0),
-            0,
-        )
 
-    def _taryh_ginislik(self, _scroll, width):
-        self.tarih.width = width
-        self.tarih.text_size = (max(0, width - 20), None)
-
-    def magazyna_gorkez(self):
-        pass
-
-    def habar_gos(self, tekst):
-        self.tarih.text += "\n" + tekst + "\n"
-
-    def yat_sakla(self):
-        try:
-            os.makedirs(self.user_data_dir, exist_ok=True)
-            with open(
-                self.fayl_yol, "w", encoding="utf-8"
-            ) as file:
-                json.dump(
-                    self.bilim, file,
-                    ensure_ascii=False, indent=2,
-                )
-        except (OSError, TypeError):
-            pass
-
-    def bellik_sakla(self):
-        try:
-            os.makedirs(self.user_data_dir, exist_ok=True)
-            with open(
-                self.bellik_yol, "w", encoding="utf-8"
-            ) as file:
-                json.dump(
-                    self.bellikler, file,
-                    ensure_ascii=False, indent=2,
-                )
-        except (OSError, TypeError):
-            pass
-
-    def maglumat_yukle(self):
-        try:
-            os.makedirs(self.user_data_dir, exist_ok=True)
-            if os.path.exists(self.fayl_yol):
-                with open(
-                    self.fayl_yol, "r", encoding="utf-8"
-                ) as file:
-                    data = json.load(file)
-                    if isinstance(data, dict):
-                        self.bilim.update(data)
-            if os.path.exists(self.bellik_yol):
-                with open(
-                    self.bellik_yol, "r", encoding="utf-8"
-                ) as file:
-                    data = json.load(file)
-                    if isinstance(data, list):
-                        self.bellikler = data
-        except (OSError, ValueError, TypeError):
-            pass
-
-    def jogap_ber(self, _instance):
-        sorag = self.giris.text.strip()
-        if not sorag:
-            return
-        self.giris.text = ""
-        self.habar_gos("Sen: " + sorag)
-        key = arassala(sorag)
-
-        if key in ("wideo", "multfilm"):
-            self.multfilm_bas(None)
-            jogap = "Wideo sahypasyny açmaga synanýaryn."
-        elif key in ("kontaktlar", "kontakt", "jaň et"):
-            self.kontakty_gorkez()
-            jogap = "Kontakt sanawyny açdym."
-        elif key in ("çaga oýny", "caga oyny"):
-            jogap = random.choice(CAGA_GUYMENJE)
-        elif key.startswith("öwret ") or key.startswith("owret "):
-            jogap = self._owret(sorag)
-        elif key.startswith("bellik "):
-            self.bellikler.append(sorag.split(" ", 1)[1])
-            self.bellik_sakla()
-            jogap = "Bellik saklandy."
-        elif key in ("bellikler", "belliklerimi görkez"):
-            jogap = "\n".join(
-                f"{i+1}. {x}"
-                for i, x in enumerate(self.bellikler)
-            ) or "Bellik ýok."
-        elif any(word in key for word in ("samsyk", "akmak", "gödek")):
-            self.oykeledi = True
-            jogap = random.choice(OYKE_JOGAPLARY)
-        elif self.oykeledi:
-            jogap = random.choice(OYKE_JOGAPLARY)
-        else:
-            jogap = self._bilimden_jogap_tap(key)
-
-        self.habar_gos("Aýna: " + jogap)
-        if self.ses_acyk:
-            self.sesli_ayt(jogap)
-
-    def _bilimden_jogap_tap(self, key):
-        for sorag in sorted(self.bilim, key=len, reverse=True):
-            if arassala(sorag) in key:
-                return self.bilim[sorag]
-        return "Muny häzir bilemok."
-
-    def _owret(self, tekst):
-        mazmun = tekst.split(" ", 1)[1].strip()
-        if "=" not in mazmun:
-            return "Şeýle ýaz: öwret sorag = jogap"
-
-        sorag, jogap = mazmun.split("=", 1)
-        sorag = arassala(sorag)
-        jogap = jogap.strip()
-        if sorag and jogap:
-            self.bilim[sorag] = jogap
-            self.yat_sakla()
-            return "Öwrendim!"
-        return "Sorag we jogap boş bolmaly däl."
-
-    def caga_oyna(self, _instance):
-        jogap = random.choice(CAGA_GUYMENJE)
-        self.habar_gos("Aýna: " + jogap)
-        if self.ses_acyk:
-            self.sesli_ayt(jogap)
-
-    def ses_calys(self, _instance):
-        self.ses_acyk = not self.ses_acyk
-        self.btn_ses.text = (
-            "Ses: Açyk" if self.ses_acyk else "Ses: Ýapyk"
-        )
-
-    def sesli_ayt(self, tekst):
-        if platform == "android" and self.tts_engine:
-            try:
-                self.tts_engine.speak(
-                    tekst, 0, None, "ayna_cevap"
-                )
-            except Exception:
-                pass
-
-    def sesli_dinle(self, _instance):
-        if platform != "android":
-            self.habar_gos("Sesli tanamak Android enjamynda işleýär.")
-            return
-        try:
-            from jnius import autoclass
-            from android import activity
-            from android.permissions import (
-                Permission,
-                check_permission,
-                request_permissions,
-            )
-
-            if not check_permission(Permission.RECORD_AUDIO):
-                request_permissions(
-                    [Permission.RECORD_AUDIO],
-                    self.ses_rugsat_netijesi,
-                )
-                return
-            self._ses_basyarla(activity, autoclass)
-        except Exception:
-            self.habar_gos("Sesli tanama açylmady.")
-
-    def ses_rugsat_netijesi(self, permissions, grants):
-        if grants and all(grants):
-            try:
-                from jnius import autoclass
-                from android import activity
-                self._ses_basyarla(activity, autoclass)
-            except Exception:
-                pass
-
-    def _ses_basyarla(self, activity, autoclass):
-        Intent = autoclass("android.content.Intent")
-        RecognizerIntent = autoclass(
-            "android.speech.RecognizerIntent"
-        )
-        PythonActivity = autoclass(
-            "org.kivy.android.PythonActivity"
-        )
-
-        if not self._speech_callback_bound:
-            activity.bind(on_activity_result=self.ses_netijesi)
-            self._speech_callback_bound = True
-        self._recognizer_intent = RecognizerIntent
-
-        intent = Intent(
-            RecognizerIntent.ACTION_RECOGNIZE_SPEECH
-        )
-        intent.putExtra(
-            RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-            RecognizerIntent.LANGUAGE_MODEL_FREE_FORM,
-        )
-        intent.putExtra(
-            RecognizerIntent.EXTRA_LANGUAGE, "tk-TM"
-        )
-        PythonActivity.mActivity.startActivityForResult(
-            intent, 1001
-        )
-
-    def ses_netijesi(self, request_code, result_code, intent):
-        if request_code != 1001:
-            return
-        if result_code == -1 and intent:
-            results = intent.getStringArrayListExtra(
-                self._recognizer_intent.EXTRA_RESULTS
-            )
-            if results and results.size() > 0:
-                self.giris.text = str(results.get(0))
-                self.jogap_ber(None)
-
-    def media_dolandyr(self, keycode):
-        if platform != "android":
-            return
-        try:
-            from jnius import autoclass
-            activity = (
-                autoclass("org.kivy.android.PythonActivity").mAct
+if __name__ == "__main__":
+    AynaApp().run()
