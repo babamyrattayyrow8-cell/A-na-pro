@@ -9,61 +9,48 @@ on:
       - main
   workflow_dispatch:
 
-permissions:
-  contents: read
-
 jobs:
-  android:
+  build:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
 
     steps:
-      - name: Repository eýeleşdirmek
+      - name: Kody indir
         uses: actions/checkout@v4
 
-      - name: Python sazlamak
+      - name: Python sazla
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
 
-      - name: Java 17 sazlamak
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      - name: Ulgam paketlerini gurmak
+      - name: Buildozer paketlerini sazla
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            zip unzip \
+            zip unzip openjdk-17-jdk \
             autoconf libtool pkg-config \
-            zlib1g-dev libncurses5-dev libncursesw5-dev \
-            libtinfo5 cmake libffi-dev libssl-dev
+            zlib1g-dev libncurses-dev \
+            cmake libffi-dev libssl-dev \
+            libltdl-dev libpcre3-dev
 
-      - name: Java görnüşini barlamak
+      - name: Java HOME
         run: |
-          java -version
           echo "JAVA_HOME=$JAVA_HOME"
+          java -version
 
-      - name: APK gurmak gurallaryny gurmak
+      - name: Buildozer gur
         run: |
           python -m pip install --upgrade pip
           python -m pip install buildozer cython==0.29.36
 
-      - name: Faýllary barlamak
+      - name: Android APK gur
         run: |
           test -f main.py
           test -f buildozer.spec
-          python -m py_compile main.py
+          buildozer -v android debug
 
-      - name: Ayna APK gurmak
-        run: buildozer -v android debug
-
-      - name: APK-ni artifact hökmünde ýüklemek
+      - name: APK faýlyny ýükle
         uses: actions/upload-artifact@v4
         with:
           name: Ayna-APK
           path: bin/*.apk
           if-no-files-found: error
-          retention-days: 30
