@@ -30,7 +30,7 @@ jobs:
             autoconf libtool pkg-config \
             zlib1g-dev libncurses-dev \
             cmake libffi-dev libssl-dev \
-            libltdl-dev libpcre3-dev
+            libltdl-dev libpcre2-dev
 
       - name: Java HOME
         run: |
