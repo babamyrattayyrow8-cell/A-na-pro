@@ -11,7 +11,7 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
 
     steps:
       - name: Kody indir
@@ -22,15 +22,20 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Java sazla
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
       - name: Buildozer paketlerini sazla
         run: |
           sudo apt-get update
-          sudo apt-get install -y \
-            zip unzip openjdk-17-jdk \
-            autoconf libtool pkg-config \
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            zip unzip \
+            autoconf libtool libltdl-dev pkg-config \
             zlib1g-dev libncurses-dev \
-            cmake libffi-dev libssl-dev \
-            libltdl-dev libpcre2-dev
+            cmake libffi-dev libssl-dev libpcre2-dev
 
       - name: Java HOME
         run: |
