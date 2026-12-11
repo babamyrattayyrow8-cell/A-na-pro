@@ -15,7 +15,7 @@ android.minapi = 21
 android.ndk = 25b
 android.archs = arm64-v8a
 android.accept_sdk_license = True
-p4a.branch = 2024.01.21
+p4a.branch = v2024.01.21
 android.allow_backup = True
 
 [buildozer]
